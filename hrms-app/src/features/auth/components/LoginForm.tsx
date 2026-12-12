@@ -1,10 +1,12 @@
 "use client";
 
 import Image from "next/image";
+
 import { useState, type FormEvent } from "react";
 import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
 import { validateEmail, validatePassword } from "@/src/lib/utils";
+import { useRouter } from "next/navigation";
 
 type FormView = "login" | "forgot-password";
 
@@ -17,6 +19,8 @@ interface FormErrors {
  * UI-only glassmorphism login card with client-side validation and password visibility toggle.
  */
 export function LoginForm() {
+  const router = useRouter();
+
   const [view, setView] = useState<FormView>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,17 +38,49 @@ export function LoginForm() {
     setStatusMessage(null);
 
     const emailError = validateEmail(email);
-    const passwordError = validatePassword(password);
+    const passwordError = !password
+      ? "Password is required."
+      : password.length < 8
+        ? "Password must contain at least 8 characters."
+        : null;
 
     if (emailError || passwordError) {
-      setErrors({ email: emailError, password: passwordError });
+      setErrors({
+        email: emailError,
+        password: passwordError,
+      });
       return;
     }
 
     setErrors({});
-    setStatusMessage(
-      "Input validation passed. Authentication service integration will be connected in the next phase."
+
+    // Get registered accounts
+    const users = JSON.parse(localStorage.getItem("users") || "[]");
+
+    // Check registered email and password
+    const loggedUser = users.find(
+      (user: { fullName: string; email: string; password: string }) =>
+        user.email.toLowerCase() === email.trim().toLowerCase() &&
+        user.password === password,
     );
+
+    // Invalid credentials
+    if (!loggedUser) {
+      setStatusMessage("Invalid email or password. Please register first.");
+      return;
+    }
+
+    // Save logged-in user (without password)
+    localStorage.setItem(
+      "loggedInUser",
+      JSON.stringify({
+        fullName: loggedUser.fullName,
+        email: loggedUser.email,
+      }),
+    );
+
+    // Login successful
+    router.push("/dashboard");
   }
 
   function handleRecoverySubmit(event: FormEvent<HTMLFormElement>) {
@@ -59,7 +95,7 @@ export function LoginForm() {
 
     setRecoveryError(null);
     setRecoveryNotice(
-      "Password recovery UI verified. Email dispatch will be enabled once backend authentication is integrated."
+      "Password recovery UI verified. Email dispatch will be enabled once backend authentication is integrated.",
     );
   }
 
@@ -93,12 +129,24 @@ export function LoginForm() {
         className="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full opacity-80 xl:h-28"
       >
         <defs>
-          <linearGradient id="rjGoldWavePrimary" x1="0%" y1="50%" x2="100%" y2="0%">
+          <linearGradient
+            id="rjGoldWavePrimary"
+            x1="0%"
+            y1="50%"
+            x2="100%"
+            y2="0%"
+          >
             <stop offset="0%" stopColor="#C8792C" stopOpacity="0.1" />
             <stop offset="42%" stopColor="#F4D9A0" stopOpacity="0.55" />
             <stop offset="100%" stopColor="#C8792C" stopOpacity="0.18" />
           </linearGradient>
-          <linearGradient id="rjGoldWaveFill" x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient
+            id="rjGoldWaveFill"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="100%"
+          >
             <stop offset="0%" stopColor="#C8792C" stopOpacity="0.06" />
             <stop offset="55%" stopColor="#F4D9A0" stopOpacity="0.14" />
             <stop offset="100%" stopColor="#C8792C" stopOpacity="0.22" />
@@ -156,7 +204,11 @@ export function LoginForm() {
         </div>
 
         {view === "login" ? (
-          <form onSubmit={handleLoginSubmit} noValidate className="space-y-3.5 sm:space-y-4">
+          <form
+            onSubmit={handleLoginSubmit}
+            noValidate
+            className="space-y-3.5 sm:space-y-4"
+          >
             <Input
               id="hrms-login-email"
               name="email"
@@ -294,7 +346,9 @@ export function LoginForm() {
                     ) : null}
                   </span>
                 </span>
-                <span className="text-sm font-medium sm:text-[15px]">Remember Me</span>
+                <span className="text-sm font-medium sm:text-[15px]">
+                  Remember Me
+                </span>
               </label>
 
               <button
@@ -321,9 +375,23 @@ export function LoginForm() {
                 Sign In
               </Button>
             </div>
+            <div className="flex items-center justify-center gap-2 pt-2 text-sm">
+              <span className="text-[#DFCFBA]">Don't have an account?</span>
+              <button
+                type="button"
+                onClick={() => router.push("/register")}
+                className="font-semibold text-[#F4D9A0] transition-colors hover:text-white"
+              >
+                Register
+              </button>
+            </div>
           </form>
         ) : (
-          <form onSubmit={handleRecoverySubmit} noValidate className="space-y-4">
+          <form
+            onSubmit={handleRecoverySubmit}
+            noValidate
+            className="space-y-4"
+          >
             <Input
               id="hrms-recovery-email"
               name="recoveryEmail"
